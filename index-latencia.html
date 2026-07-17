@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Análise de Latência — Novo Emissor</title>
+  <style>
+    /* Premium Swiss Minimalist Dark Theme */
+    :root {
+      --bg: #030712;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --text-heading: #f8fafc;
+      --border: #1e293b;
+      --card-bg: rgba(15, 23, 42, 0.3);
+      --accent: #f43f5e;
+      --accent-dim: rgba(244, 63, 94, 0.1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.6;
+      padding-bottom: 4rem;
+    }
+
+    /* Print styles */
+    @media print {
+      body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        padding-bottom: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .container {
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+      header {
+        border-bottom: 1px solid #cbd5e1 !important;
+      }
+      h1 {
+        color: #000000 !important;
+      }
+      .card {
+        background-color: #f8fafc !important;
+        border: 1px solid #e2e8f0 !important;
+        color: #1e293b !important;
+      }
+      table {
+        border-collapse: collapse !important;
+      }
+      th, td {
+        border-bottom: 1px solid #e2e8f0 !important;
+        color: #1e293b !important;
+      }
+      th {
+        background-color: #f1f5f9 !important;
+      }
+      .highlight-box {
+        background-color: #f1f5f9 !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #1e293b !important;
+      }
+      code {
+        background-color: #f1f5f9 !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #000000 !important;
+      }
+    }
+
+    .no-print-bar {
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background-color: rgba(3, 7, 18, 0.9);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .nav-container {
+      max-width: 768px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 1.5rem;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .nav-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      background-color: var(--accent);
+      border-radius: 50%;
+    }
+
+    .btn-print {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.25rem;
+      font-size: 11px;
+      font-weight: 600;
+      background-color: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }
+
+    .btn-print:hover {
+      background-color: #1e293b;
+    }
+
+    .container {
+      max-width: 768px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+
+    @media (min-width: 640px) {
+      header {
+        flex-direction: row;
+        align-items: flex-end;
+      }
+    }
+
+    .header-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-family: var(--font-mono);
+      display: block;
+      margin-bottom: 0.25rem;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text-heading);
+    }
+
+    @media (min-width: 640px) {
+      h1 {
+        font-size: 1.875rem;
+      }
+    }
+
+    .subtitle {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-top: 0.25rem;
+    }
+
+    .meta-info {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .section-block {
+      margin-bottom: 2.5rem;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 1.25rem;
+    }
+
+    ul {
+      list-style-type: disc;
+      padding-left: 1.25rem;
+    }
+
+    li {
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    ol {
+      list-style-type: decimal;
+      padding-left: 1.25rem;
+    }
+
+    ol li {
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+
+    ol li:last-child {
+      margin-bottom: 0;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background-color: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      padding: 0.125rem 0.375rem;
+      border-radius: 0.25rem;
+      color: #fda4af;
+      word-break: break-all;
+    }
+
+    /* Table styling */
+    .table-container {
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      overflow: hidden;
+      background-color: rgba(15, 23, 42, 0.1);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+      table-layout: fixed;
+    }
+
+    th, td {
+      padding: 0.75rem 1rem;
+      vertical-align: top;
+      word-break: break-word;
+      overflow-wrap: break-word;
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background-color: rgba(15, 23, 42, 0.4);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .td-bold {
+      font-weight: 600;
+      color: var(--text-heading);
+    }
+
+    .td-mono {
+      font-family: var(--font-mono);
+    }
+
+    .text-right {
+      text-align: right;
+    }
+
+    .highlight-box {
+      background-color: rgba(244, 63, 94, 0.02);
+      border: 1px solid rgba(244, 63, 94, 0.2);
+      border-radius: 0.5rem;
+      padding: 1.25rem;
+    }
+
+    .highlight-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #fda4af;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .premises-list {
+      list-style-type: none;
+      padding-left: 0;
+    }
+
+    .premises-item {
+      display: flex;
+      gap: 0.5rem;
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+      align-items: start;
+    }
+
+    .premises-bullet {
+      color: var(--accent);
+      font-weight: 700;
+      user-select: none;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 1.5rem;
+      margin-top: 3.5rem;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Action Bar (Hidden on Print) -->
+  <nav class="no-print-bar no-print">
+    <div class="nav-container">
+      <div class="nav-brand">
+        <span class="nav-dot"></span>
+        <span>Análise de Latência — Novo Emissor</span>
+      </div>
+      <div>
+        <button class="btn-print" onclick="window.print()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+          Imprimir PDF
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    
+    <!-- Header -->
+    <header>
+      <div>
+        <span class="header-tag">Diagnóstico de Performance</span>
+        <h1>Análise de Latência — Novo Emissor</h1>
+        <p class="subtitle">Escopo: <code>plataforma-web</code>, <code>plataforma-importacao-notas-worker</code> e código local do <code>emissor-notas-fiscais</code>.</p>
+      </div>
+      <div class="meta-info">
+        <p>Data: 17/07/2026</p>
+      </div>
+    </header>
+
+    <!-- Resumo -->
+    <section class="section-block">
+      <h2 class="section-title">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        Resumo
+      </h2>
+      <div class="card" style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <p style="font-size: 13px;">
+          A latência dos endpoints do novo emissor não tem como causa principal processamento dentro do <code>plataforma-web</code>. O <code>plataforma-web</code> atua como ponte síncrona: recebe a requisição, monta/valida os dados e espera o <code>importacao-notas-worker</code> responder. O worker, por sua vez, chama o emissor; e o emissor sincroniza a nota de volta com a plataforma legada via callback síncrono <code>/rest/auth/emissornfse/salvarNotaEmitida</code>.
+        </p>
+        <p style="font-size: 13px;">
+          Esse callback é um ofensor relevante da cauda longa: nos últimos 15 dias houve <code>7.425</code> ocorrências acima de <code>10s</code>; entre essas, p50 <code>15.1s</code>, p95 <code>45.8s</code> e máximo <code>174s</code>.
+        </p>
+      </div>
+    </section>
+
+    <!-- Causas raízes por endpoint -->
+    <section class="section-block">
+      <h2 class="section-title">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+        Causas raízes por endpoint
+      </h2>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 18%;">Endpoint</th>
+              <th style="width: 25%;">Causa raiz validada</th>
+              <th style="width: 32%;">Evidência</th>
+              <th style="width: 25%;">Sugestão</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="td-bold td-mono">/novo-emissor/v2/emissao/emitir</td>
+              <td style="font-size: 12px;">Fluxo síncrono <code>plataforma-web → worker → emissor → callback salvarNotaEmitida</code>. O request fica preso até a sincronização terminar.</td>
+              <td style="font-size: 12px;"><code>plataforma-web</code>: <code>1.703</code> requests &gt;10s. Worker equivalente <code>/nfse/rest/auth/emissor/nova-nota</code>: <code>2.870</code> requests &gt;10s. O emissor chama <code>processSynchronization(...)</code> inline após atualizar status.</td>
+              <td style="font-size: 12px;">Mover a sincronização inicial para fluxo assíncrono. Retornar após aceitar/criar a operação e acompanhar status posteriormente.</td>
+            </tr>
+            <tr>
+              <td class="td-bold td-mono">/novo-emissor/emissao/nova-nota</td>
+              <td style="font-size: 12px;">Mesma causa do v2: endpoint antigo usa o mesmo serviço síncrono de emissão no <code>plataforma-web</code>.</td>
+              <td style="font-size: 12px;"><code>plataforma-web</code>: <code>1.649</code> requests &gt;10s. O código chama <code>NovoEmissorService.emitirOuReplicarNovaNotaFiscal(...)</code>, que espera o worker.</td>
+              <td style="font-size: 12px;">Corrigir no fluxo comum, não no endpoint isolado. Desacoplar emissão e sincronização legada.</td>
+            </tr>
+            <tr>
+              <td class="td-bold td-mono">/novo-emissor/emissao/replicar/{idNotaReplicada}</td>
+              <td style="font-size: 12px;">Replicação segue o mesmo padrão: <code>plataforma-web</code> espera worker, worker espera emissor, emissor sincroniza de volta.</td>
+              <td style="font-size: 12px;"><code>plataforma-web</code>: <code>1.202</code> requests &gt;10s. Worker equivalente <code>/nfse/rest/auth/emissor/replicacao/id/{id}</code>: <code>2.078</code> requests &gt;10s.</td>
+              <td style="font-size: 12px;">Aplicar o mesmo modelo assíncrono da emissão. A replicação deve aceitar a operação e expor status, não aguardar todo o pós-processamento.</td>
+            </tr>
+            <tr>
+              <td class="td-bold td-mono">/novo-emissor/emissao/cancelar/{id}</td>
+              <td style="font-size: 12px;">Cancelamento depende do emissor/prefeitura e também executa sincronização inline quando efetivado. Há evidência de timeout downstream.</td>
+              <td style="font-size: 12px;"><code>plataforma-web</code>: <code>674</code> requests &gt;10s. Worker <code>/nfse/rest/auth/emissor/cancelar-nota</code>: <code>700</code> requests &gt;10s. Logs mostram <code>"The upstream server is timing out"</code>.</td>
+              <td style="font-size: 12px;">Transformar cancelamento em solicitação assíncrona quando depender da prefeitura/emissor. Quando efetivar, sincronizar via agendamento, não inline.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Evidências no código -->
+    <section class="section-block">
+      <h2 class="section-title">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);"><path d="M16.5 9.4 7.55 4.24a1.79 1.79 0 0 0-2.5 1.53v12.46a1.79 1.79 0 0 0 2.5 1.53l8.95-5.15a1.79 1.79 0 0 0 0-3.06Z"/></svg>
+        Evidências no código
+      </h2>
+      <div class="card">
+        <ul class="premises-list">
+          <li class="premises-item">
+            <span class="premises-bullet">•</span>
+            <span><code>plataforma-web</code> usa <code>NovoEmissorService</code> com chamada síncrona e timeout alto: <code>HttpClientConfig.createClient(3, 600, 10)</code>.</span>
+          </li>
+          <li class="premises-item">
+            <span class="premises-bullet">•</span>
+            <span>Emissão e replicação v2 chegam em <code>EmissaoReplicacaoNotasFacade</code> e terminam em <code>novoEmissorService.emitirOuReplicarNovaNotaFiscal(...)</code>.</span>
+          </li>
+          <li class="premises-item">
+            <span class="premises-bullet">•</span>
+            <span>No <code>emissor-notas-fiscais</code>, <code>EmitirService</code> chama <code>synchronizeNFSeService.processSynchronization(...)</code> dentro do fluxo de emissão.</span>
+          </li>
+          <li class="premises-item">
+            <span class="premises-bullet">•</span>
+            <span>No cancelamento, <code>CancelarService</code> também chama <code>synchronizeNFSeService.processSynchronization(...)</code> quando a nota é efetivamente cancelada.</span>
+          </li>
+          <li class="premises-item">
+            <span class="premises-bullet">•</span>
+            <span><code>SynchronizeNFSeService</code> chama o legado via <code>nfseBackendSyncApi.registrarNota(dto)</code>.</span>
+          </li>
+          <li class="premises-item">
+            <span class="premises-bullet">•</span>
+            <span>No worker, o callback <code>salvarNotaEmitida</code> executa muito trabalho síncrono: busca/criação de nota, mês contábil, atualização de nota, tomador, configuração, atualização de RPS, eventos, e-mail/push e deduplicação.</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Recomendação principal -->
+    <section class="section-block">
+      <h2 class="section-title">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Recomendação principal
+      </h2>
+      <div class="card" style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <p style="font-size: 13px;">
+          A ação mais efetiva é remover a sincronização legada do caminho síncrono da emissão/cancelamento. Em vez de chamar <code>processSynchronization(...)</code> inline, o emissor deve agendar a sincronização e retornar a operação aceita/em andamento.
+        </p>
+        <p style="font-size: 13px;">
+          Isso reduz diretamente a latência percebida no <code>plataforma-web</code>, porque o endpoint deixa de esperar o callback <code>salvarNotaEmitida</code> e seus efeitos colaterais.
+        </p>
+      </div>
+    </section>
+
+    <!-- Quickwin técnico -->
+    <section class="section-block">
+      <h2 class="section-title">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        Quickwin técnico
+      </h2>
+      <div class="card" style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <p style="font-size: 13px; margin-bottom: 0.5rem;">
+          Antes de redesenhar todo o contrato para <code>202 Accepted</code>, há um passo incremental mais palpável:
+        </p>
+        <ol>
+          <li>manter a criação/validação da operação como está;</li>
+          <li>substituir a primeira chamada inline de <code>processSynchronization(...)</code> por agendamento assíncrono;</li>
+          <li>reaproveitar o padrão já existente de agendamento/retentativa de sync;</li>
+          <li>manter polling/status para o front consultar a conclusão.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Conclusão sobre o plataforma-web -->
+    <section class="section-block">
+      <h2 class="section-title">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        Conclusão sobre o <code>plataforma-web</code>
+      </h2>
+      <div class="card">
+        <p style="font-size: 13px;">
+          Não há evidência de que o <code>plataforma-web</code> seja a causa raiz da latência. A ação nele deve ser pequena: ajustar contrato/UX para não depender de resposta síncrona completa, se o produto aceitar esse comportamento. A correção de performance propriamente dita deve ocorrer principalmente no fluxo <code>emissor-notas-fiscais</code>/<code>importacao-notas-worker</code>, removendo a sincronização legada e o processamento pesado do caminho síncrono.
+        </p>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+      <p>Demonstrativo de Latência e Monitoramento de Integração</p>
+      <p>Data de Referência: 17/07/2026</p>
+    </footer>
+
+  </div>
+
+</body>
+</html>
