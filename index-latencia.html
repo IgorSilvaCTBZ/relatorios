@@ -420,6 +420,69 @@
       </div>
     </section>
 
+    <!-- Visão Geral de Apdex -->
+    <section class="section-block">
+      <h2 class="section-title">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        Visão Geral de Apdex
+      </h2>
+      <div class="card" style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;">
+        <p style="font-size: 13px;">satisfeito: <code>&lt;= 2,5s</code></p>
+        <p style="font-size: 13px;">tolerado:   <code>&gt; 2,5s e &lt;= 10s</code></p>
+        <p style="font-size: 13px;">frustrado:  <code>&gt; 10s</code></p>
+        <p style="font-size: 13px; margin-top: 0.25rem;">Apdex = (satisfeitos + tolerados / 2) / total</p>
+        <p style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 0.5rem;">Janela: 2026-07-02 00:00:00 -03 até 2026-07-18 00:00:00 -03</p>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 40%;">Endpoint</th>
+              <th style="width: 12%;" class="text-right">Requests</th>
+              <th style="width: 12%;" class="text-right">Satisfeitos</th>
+              <th style="width: 12%;" class="text-right">Tolerados</th>
+              <th style="width: 12%;" class="text-right">Frustrados</th>
+              <th style="width: 12%;" class="text-right">Apdex médio</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="td-bold td-mono">/novo-emissor/emissao/cancelar/{id}</td>
+              <td class="text-right td-mono">5.592</td>
+              <td class="text-right td-mono">304</td>
+              <td class="text-right td-mono">4.589</td>
+              <td class="text-right td-mono">699</td>
+              <td class="text-right td-bold td-mono" style="color: var(--accent);">0,4647</td>
+            </tr>
+            <tr>
+              <td class="td-bold td-mono">/novo-emissor/emissao/replicar/{idNotaReplicada}</td>
+              <td class="text-right td-mono">24.338</td>
+              <td class="text-right td-mono">87</td>
+              <td class="text-right td-mono">23.019</td>
+              <td class="text-right td-mono">1.232</td>
+              <td class="text-right td-bold td-mono" style="color: var(--accent);">0,4765</td>
+            </tr>
+            <tr>
+              <td class="td-bold td-mono">/novo-emissor/v2/emissao/emitir</td>
+              <td class="text-right td-mono">37.544</td>
+              <td class="text-right td-mono">259</td>
+              <td class="text-right td-mono">35.542</td>
+              <td class="text-right td-mono">1.743</td>
+              <td class="text-right td-bold td-mono" style="color: var(--accent);">0,4802</td>
+            </tr>
+            <tr>
+              <td class="td-bold td-mono">/novo-emissor/emissao/nova-nota</td>
+              <td class="text-right td-mono">34.715</td>
+              <td class="text-right td-mono">513</td>
+              <td class="text-right td-mono">32.520</td>
+              <td class="text-right td-mono">1.682</td>
+              <td class="text-right td-bold td-mono" style="color: var(--accent);">0,4832</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Causas raízes por endpoint -->
     <section class="section-block">
       <h2 class="section-title">
@@ -430,10 +493,11 @@
         <table>
           <thead>
             <tr>
-              <th style="width: 18%;">Endpoint</th>
-              <th style="width: 25%;">Causa raiz validada</th>
-              <th style="width: 32%;">Evidência</th>
-              <th style="width: 25%;">Sugestão</th>
+              <th style="width: 15%;">Endpoint</th>
+              <th style="width: 22%;">Causa raiz validada</th>
+              <th style="width: 28%;">Evidência</th>
+              <th style="width: 22%;">Sugestão</th>
+              <th style="width: 13%;">Responsável</th>
             </tr>
           </thead>
           <tbody>
@@ -442,24 +506,28 @@
               <td style="font-size: 12px;">Fluxo síncrono <code>plataforma-web → worker → emissor → callback salvarNotaEmitida</code>. O request fica preso até a sincronização terminar.</td>
               <td style="font-size: 12px;"><code>plataforma-web</code>: <code>1.703</code> requests &gt;10s. Worker equivalente <code>/nfse/rest/auth/emissor/nova-nota</code>: <code>2.870</code> requests &gt;10s. O emissor chama <code>processSynchronization(...)</code> inline após atualizar status.</td>
               <td style="font-size: 12px;">Mover a sincronização inicial para fluxo assíncrono. Retornar após aceitar/criar a operação e acompanhar status posteriormente.</td>
+              <td style="font-size: 12px;" class="td-bold">SAC - Notas</td>
             </tr>
             <tr>
               <td class="td-bold td-mono">/novo-emissor/emissao/nova-nota</td>
               <td style="font-size: 12px;">Mesma causa do v2: endpoint antigo usa o mesmo serviço síncrono de emissão no <code>plataforma-web</code>.</td>
               <td style="font-size: 12px;"><code>plataforma-web</code>: <code>1.649</code> requests &gt;10s. O código chama <code>NovoEmissorService.emitirOuReplicarNovaNotaFiscal(...)</code>, que espera o worker.</td>
               <td style="font-size: 12px;">Corrigir no fluxo comum, não no endpoint isolado. Desacoplar emissão e sincronização legada.</td>
+              <td style="font-size: 12px;" class="td-bold">SAC - Notas</td>
             </tr>
             <tr>
               <td class="td-bold td-mono">/novo-emissor/emissao/replicar/{idNotaReplicada}</td>
               <td style="font-size: 12px;">Replicação segue o mesmo padrão: <code>plataforma-web</code> espera worker, worker espera emissor, emissor sincroniza de volta.</td>
               <td style="font-size: 12px;"><code>plataforma-web</code>: <code>1.202</code> requests &gt;10s. Worker equivalente <code>/nfse/rest/auth/emissor/replicacao/id/{id}</code>: <code>2.078</code> requests &gt;10s.</td>
               <td style="font-size: 12px;">Aplicar o mesmo modelo assíncrono da emissão. A replicação deve aceitar a operação e expor status, não aguardar todo o pós-processamento.</td>
+              <td style="font-size: 12px;" class="td-bold">SAC - Notas</td>
             </tr>
             <tr>
               <td class="td-bold td-mono">/novo-emissor/emissao/cancelar/{id}</td>
               <td style="font-size: 12px;">Cancelamento depende do emissor/prefeitura e também executa sincronização inline quando efetivado. Há evidência de timeout downstream.</td>
               <td style="font-size: 12px;"><code>plataforma-web</code>: <code>674</code> requests &gt;10s. Worker <code>/nfse/rest/auth/emissor/cancelar-nota</code>: <code>700</code> requests &gt;10s. Logs mostram <code>"The upstream server is timing out"</code>.</td>
               <td style="font-size: 12px;">Transformar cancelamento em solicitação assíncrona quando depender da prefeitura/emissor. Quando efetivar, sincronizar via agendamento, não inline.</td>
+              <td style="font-size: 12px;" class="td-bold">SAC - Notas</td>
             </tr>
           </tbody>
         </table>
